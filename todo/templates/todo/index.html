@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus To-Do</title>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --text-light: #64748b;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(79, 70, 229, 0.25); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(79, 70, 229, 0.5); }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0; padding: 20px;
+        }
+
+        .app-container { width: 100%; box-sizing: border-box; }
+
+        /* Header & Tabs */
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+
+        .pin-btn {
+            display: none; background: none; border: none; cursor: pointer;
+            color: var(--text-light); padding: 6px 8px; border-radius: 8px;
+            transition: 0.15s; align-items: center;
+        }
+        .pin-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+        .pin-btn:hover { background: #e2e8f0; color: var(--text); }
+        .pin-btn.pinned { color: var(--primary); background: rgba(79,70,229,0.12); }
+        .tabs-wrapper { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 20px; }
+        
+        .tab {
+            padding: 8px 16px; background: #e2e8f0; border-radius: 20px;
+            text-decoration: none; color: var(--text-light); font-size: 14px; font-weight: 500;
+            white-space: nowrap; transition: 0.2s;
+        }
+        .tab.active { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3); }
+        .add-tab-btn { background: none; border: 1px dashed var(--text-light); color: var(--text-light); cursor: pointer; }
+
+        /* Cross-list drag drop */
+        .tab.drop-target {
+            border: 2px dashed var(--primary); background: rgba(79,70,229,0.08);
+            color: var(--primary); transform: scale(1.05);
+        }
+        .tab.drop-hover {
+            background: var(--primary) !important; color: white !important;
+            box-shadow: 0 4px 16px rgba(79,70,229,0.4); transform: scale(1.08);
+        }
+        .dragging-active li { cursor: grabbing; }
+        .dragging-active li.sortable-drag { opacity: 0.5; }
+
+        /* List Card */
+        .card { background: var(--card); border-radius: 16px; padding: 24px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05); }
+        
+        .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #f1f5f9; padding-bottom: 15px; }
+        .list-title { font-size: 20px; font-weight: 700; margin: 0; }
+        .list-actions button { background: none; border: none; cursor: pointer; color: var(--text-light); font-size: 14px; margin-left: 10px; }
+        .list-actions button:hover { color: var(--primary); }
+
+        /* Inputs */
+        .input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        input[type="text"] { 
+            flex: 1; padding: 12px 16px; border: 1px solid #e2e8f0; border-radius: 10px; 
+            outline: none; transition: 0.2s; font-size: 15px;
+        }
+        input[type="text"]:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        .btn-main { background: var(--primary); color: white; border: none; padding: 12px 20px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+
+        /* Todo Items */
+        ul { list-style: none; padding: 0; margin: 0; }
+        li { 
+            display: flex; align-items: center; padding: 12px; background: #fff; 
+            border: 1px solid #f1f5f9; border-radius: 12px; margin-bottom: 8px;
+            transition: transform 0.2s, box-shadow 0.2s; cursor: grab;
+        }
+        li:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+        
+        .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--primary); margin-right: 15px; flex-shrink: 0; }
+        .item-text { flex: 1; font-size: 15px; cursor: pointer; word-break: break-word; overflow-wrap: break-word; min-width: 0; }
+        .done .item-text { text-decoration: line-through; color: var(--text-light); }
+        .done .dot { background: var(--primary); }
+
+        .item-actions { display: none; gap: 2px; align-items: center; }
+        li:hover .item-actions { display: flex; }
+        .item-actions button {
+            background: none; border: none; cursor: pointer; padding: 5px;
+            color: var(--text-light); border-radius: 7px; display: flex; align-items: center; transition: 0.15s;
+        }
+        .item-actions button svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        .item-actions button:hover { background: #f1f5f9; }
+        .btn-del:hover { color: var(--danger) !important; background: #fee2e2 !important; }
+        .btn-updates:hover { color: var(--primary) !important; background: rgba(79,70,229,0.08) !important; }
+
+        /* Update badge */
+        .update-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            background: var(--primary); color: white; font-size: 10px; font-weight: 700;
+            border-radius: 50%; width: 16px; height: 16px;
+            position: absolute; top: -4px; right: -4px;
+        }
+        .btn-updates { position: relative; }
+
+        /* Updates Panel */
+        .updates-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.2); z-index: 100;
+        }
+        .updates-overlay.open { display: block; }
+
+        .updates-panel {
+            position: fixed; top: 0; right: -420px; width: 380px; height: 100vh;
+            background: white; box-shadow: -8px 0 32px rgba(0,0,0,0.12);
+            display: flex; flex-direction: column;
+            transition: right 0.3s ease; z-index: 101;
+            border-radius: 16px 0 0 16px;
+        }
+        .updates-panel.open { right: 0; }
+
+        .panel-header {
+            padding: 20px 20px 16px; border-bottom: 1px solid #f1f5f9;
+            display: flex; justify-content: space-between; align-items: flex-start;
+        }
+        .panel-title { font-weight: 700; font-size: 15px; color: var(--text); flex: 1; margin-right: 12px; }
+        .panel-subtitle { font-size: 12px; color: var(--text-light); margin-top: 2px; }
+        .panel-close { background: none; border: none; cursor: pointer; font-size: 18px; color: var(--text-light); padding: 0; line-height: 1; }
+        .panel-close:hover { color: var(--text); }
+
+        .updates-list {
+            flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px;
+        }
+        .updates-empty { color: var(--text-light); font-size: 14px; text-align: center; margin: auto; }
+
+        .update-entry {
+            background: #f8fafc; border-radius: 10px; padding: 10px 14px;
+            position: relative;
+        }
+        .update-entry:hover .update-del { opacity: 1; }
+        .update-text { font-size: 14px; color: var(--text); line-height: 1.5; }
+        .update-time { font-size: 11px; color: var(--text-light); margin-top: 4px; }
+        .update-del {
+            position: absolute; top: 8px; right: 8px;
+            background: none; border: none; cursor: pointer; font-size: 11px;
+            color: var(--text-light); opacity: 0; transition: opacity 0.15s;
+            padding: 2px 5px; border-radius: 4px;
+        }
+        .update-del:hover { color: var(--danger); background: #fee2e2; }
+
+        .panel-input-area {
+            padding: 14px 20px; border-top: 1px solid #f1f5f9;
+            display: flex; gap: 8px; align-items: flex-end;
+        }
+        .panel-input-area textarea {
+            flex: 1; border: 1px solid #e2e8f0; border-radius: 10px;
+            padding: 10px 14px; font-size: 14px; font-family: inherit;
+            resize: none; outline: none; min-height: 40px; max-height: 120px;
+            transition: 0.2s; line-height: 1.4;
+        }
+        .panel-input-area textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+        .panel-send {
+            background: var(--primary); color: white; border: none;
+            border-radius: 10px; padding: 10px 14px; cursor: pointer; font-size: 16px;
+            flex-shrink: 0; align-self: flex-end;
+        }
+        .panel-send:hover { background: #4338ca; }
+
+        /* Tab type badge */
+        .tab-badge {
+            display: inline-block; font-size: 10px; opacity: 0.7;
+            margin-left: 4px; vertical-align: middle;
+        }
+
+        /* Note sections */
+        .note-section {
+            border: 1.5px solid #e2e8f0; border-radius: 12px;
+            margin-bottom: 8px; overflow: hidden; background: white;
+        }
+        .section-header {
+            display: flex; align-items: center; gap: 8px;
+            padding: 10px 12px; background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .note-section:has(.section-body.collapsed) .section-header { border-bottom: none; }
+        .section-drag-handle {
+            cursor: grab; color: var(--text-light); font-size: 16px;
+            line-height: 1; user-select: none; flex-shrink: 0;
+        }
+        .section-drag-handle:active { cursor: grabbing; }
+        .section-title-input {
+            flex: 1; border: none; background: transparent;
+            font-size: 14px; font-weight: 600; color: var(--text); outline: none; padding: 0;
+            min-width: 0;
+        }
+        .section-title-input::placeholder { color: var(--text-light); font-weight: 400; }
+        .section-toggle, .section-delete {
+            background: none; border: none; cursor: pointer;
+            color: var(--text-light); padding: 2px 6px; border-radius: 6px;
+            font-size: 13px; flex-shrink: 0; transition: 0.15s; line-height: 1;
+        }
+        .section-toggle:hover { background: #e2e8f0; color: var(--text); }
+        .section-delete:hover { background: #fee2e2; color: var(--danger); }
+        .section-body { padding: 0; }
+        .section-body.collapsed { display: none; }
+        .section-textarea {
+            width: 100%; box-sizing: border-box; min-height: 120px;
+            padding: 14px; border: none; font-size: 15px; font-family: inherit;
+            line-height: 1.7; color: var(--text); resize: vertical; outline: none;
+        }
+        .btn-add-section {
+            width: 100%; padding: 10px; background: none;
+            border: 1.5px dashed #e2e8f0; border-radius: 12px;
+            color: var(--text-light); cursor: pointer; font-size: 14px;
+            transition: 0.15s; margin-top: 4px;
+        }
+        .btn-add-section:hover { border-color: var(--primary); color: var(--primary); background: rgba(79,70,229,0.04); }
+        .note-saved {
+            font-size: 12px; color: var(--success); margin-top: 8px;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .note-saved.show { opacity: 1; }
+
+        /* Type picker popup */
+        .type-picker { display: flex; gap: 12px; margin-bottom: 4px; }
+        .type-option {
+            flex: 1; border: 2px solid #e2e8f0; border-radius: 14px;
+            padding: 18px 14px; cursor: pointer; text-align: center;
+            transition: 0.15s; background: white;
+        }
+        .type-option:hover { border-color: var(--primary); background: rgba(79,70,229,0.04); }
+        .type-option.selected { border-color: var(--primary); background: rgba(79,70,229,0.07); }
+        .type-option svg { display: block; margin: 0 auto 10px; }
+        .type-option-label { font-size: 14px; font-weight: 600; color: var(--text); }
+        .type-option-desc { font-size: 12px; color: var(--text-light); margin-top: 3px; }
+
+        /* Custom Popup Modal */
+        .popup-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(15, 23, 42, 0.35);
+            backdrop-filter: blur(4px);
+            z-index: 200; align-items: center; justify-content: center;
+        }
+        .popup-overlay.open { display: flex; }
+
+        .popup-box {
+            background: white; border-radius: 20px;
+            padding: 28px 28px 24px;
+            width: 360px; max-width: 90vw;
+            box-shadow: 0 24px 64px rgba(79, 70, 229, 0.15), 0 4px 16px rgba(0,0,0,0.08);
+            animation: popupIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes popupIn {
+            from { transform: scale(0.9) translateY(8px); opacity: 0; }
+            to   { transform: scale(1)   translateY(0);   opacity: 1; }
+        }
+
+        .popup-icon {
+            width: 44px; height: 44px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; margin-bottom: 16px;
+        }
+        .popup-icon.purple { background: rgba(79, 70, 229, 0.1); }
+        .popup-icon.red    { background: rgba(239, 68, 68, 0.1); }
+
+        .popup-title {
+            font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 4px;
+        }
+        .popup-msg {
+            font-size: 13px; color: var(--text-light); margin-bottom: 20px; line-height: 1.5;
+        }
+
+        .popup-input {
+            width: 100%; box-sizing: border-box;
+            padding: 11px 14px; border: 1.5px solid #e2e8f0; border-radius: 10px;
+            font-size: 15px; font-family: inherit; outline: none; transition: 0.2s;
+            margin-bottom: 20px; color: var(--text);
+        }
+        .popup-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+
+        .popup-btns { display: flex; gap: 10px; justify-content: flex-end; }
+        .popup-btn {
+            padding: 10px 20px; border-radius: 10px; font-size: 14px;
+            font-weight: 600; cursor: pointer; border: none; transition: 0.15s;
+        }
+        .popup-btn-cancel {
+            background: #f1f5f9; color: var(--text-light);
+        }
+        .popup-btn-cancel:hover { background: #e2e8f0; color: var(--text); }
+        .popup-btn-ok {
+            background: var(--primary); color: white;
+        }
+        .popup-btn-ok:hover { background: #4338ca; }
+        .popup-btn-danger {
+            background: var(--danger); color: white;
+        }
+        .popup-btn-danger:hover { background: #dc2626; }
+
+        /* === Responsive === */
+        @media (max-width: 600px) {
+            body { padding: 12px; }
+            .card { padding: 16px; }
+            .list-title { font-size: 17px; }
+            .updates-panel { width: min(380px, calc(100vw - 32px)); }
+        }
+
+        @media (max-width: 480px) {
+            .popup-box {
+                width: auto;
+                max-width: calc(100vw - 32px);
+                padding: 20px 18px;
+            }
+            .updates-panel {
+                width: 100%;
+                max-width: 100%;
+                top: auto;
+                bottom: -100vh;
+                right: 0;
+                border-radius: 16px 16px 0 0;
+                max-height: 85vh;
+                transition: bottom 0.3s ease;
+            }
+            .updates-panel.open { bottom: 0; right: 0; }
+            .item-actions { display: flex; }
+            li:hover .item-actions { display: flex; }
+        }
+
+        @media (max-width: 380px) {
+            .type-picker { flex-direction: column; }
+            .input-group { flex-direction: column; }
+            .input-group .btn-main { width: 100%; border-radius: 10px; }
+            .list-actions button { font-size: 12px; margin-left: 6px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header">
+        <h2 style="margin:0">Focus To-Do</h2>
+        <button id="pin-btn" class="pin-btn" onclick="togglePin()" title="Pin window on top">
+            <!-- unlocked (default) -->
+            <svg id="pin-icon-open" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+            <!-- locked (pinned) -->
+            <svg id="pin-icon-locked" viewBox="0 0 24 24" style="display:none"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </button>
+    </div>
+
+    <div class="tabs-wrapper">
+        {% for lst in lists %}
+            <a href="/?list_id={{ lst.id }}"
+               class="tab {% if lst.id == active_list_id %}active{% endif %}"
+               data-list-id="{{ lst.id }}"
+               data-list-type="{{ lst.list_type }}"
+               onclick="return saveBeforeNav(event, '/?list_id={{ lst.id }}')">
+                {% if lst.list_type == 'note' %}
+                    <svg class="tab-badge" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                {% endif %}
+                {{ lst.name }}
+            </a>
+        {% endfor %}
+        <button onclick="addNewList()" class="tab add-tab-btn">+ New list</button>
+    </div>
+
+    {% if active_list_id %}
+    <div class="card">
+        {% for lst in lists %}
+            {% if lst.id == active_list_id %}
+            <div class="list-header">
+                <h3 class="list-title">{{ lst.name }}</h3>
+                <div class="list-actions">
+                    <button onclick="renameList('{{ lst.id }}', '{{ lst.name }}')">Rename</button>
+                    <button onclick="deleteList('{{ lst.id }}')" style="color: var(--danger)">Delete list</button>
+                </div>
+            </div>
+
+            {% if lst.list_type == 'note' %}
+                {{ lst.note_content|json_script:"note-raw" }}
+                <div id="sections-container" data-list-id="{{ lst.id }}"></div>
+                <button class="btn-add-section" onclick="addSection()">+ Add section</button>
+                <div id="note-saved" class="note-saved">Zapisano</div>
+
+            {% else %}
+                <form action="{% url 'add_item' lst.id %}" method="POST" class="input-group">
+                    {% csrf_token %}
+                    <input type="text" name="text" placeholder="What needs to be done?" required autofocus>
+                    <button type="submit" class="btn-main">Add</button>
+                </form>
+
+                <ul id="todo-list">
+                    {% for item in lst.items.all %}
+                    <li data-id="{{ item.id }}" class="{% if item.is_done %}done{% endif %}">
+                        <div class="dot" onclick="toggleDone('{{ item.id }}', this)"></div>
+                        <span class="item-text" onclick="toggleDone('{{ item.id }}', this)">{{ item.text }}</span>
+                        <div class="item-actions">
+                            <button onclick="editItem('{{ item.id }}', '{{ item.text }}')" title="Edit">
+                                <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                            </button>
+                            <button class="btn-updates" onclick="openUpdates('{{ item.id }}')" title="Notes / changelog">
+                                <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                {% if item.updates.count %}<span class="update-badge">{{ item.updates.count }}</span>{% endif %}
+                            </button>
+                            <button onclick="deleteItem('{{ item.id }}')" class="btn-del" title="Delete">
+                                <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                            </button>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% else %}
+        <p style="text-align: center; color: var(--text-light)">Select or create a list to get started.</p>
+    {% endif %}
+</div>
+
+<form id="action-form" method="POST" style="display:none">{% csrf_token %}<input type="hidden" name="name" id="form-input-name"><input type="hidden" name="text" id="form-input-text"></form>
+
+<!-- Updates / Changelog panel -->
+<div class="updates-overlay" id="updates-overlay" onclick="closeUpdates()"></div>
+<div class="updates-panel" id="updates-panel">
+    <div class="panel-header">
+        <div>
+            <div class="panel-title" id="panel-item-title"></div>
+            <div class="panel-subtitle">Notes / changelog</div>
+        </div>
+        <button class="panel-close" onclick="closeUpdates()">✕</button>
+    </div>
+    <div class="updates-list" id="updates-list">
+        <div class="updates-empty">No entries yet. Add your first note below.</div>
+    </div>
+    <div class="panel-input-area">
+        <textarea id="update-input" placeholder="Add a note or update..." rows="1"
+            onkeydown="handleUpdateKey(event)"></textarea>
+        <button class="panel-send" onclick="submitUpdate()" title="Send">➤</button>
+    </div>
+</div>
+
+<!-- Popup: new list type picker -->
+<div class="popup-overlay" id="popup-newlist" onclick="popupOverlayClick(event, 'popup-newlist')">
+    <div class="popup-box">
+        <div class="popup-title" style="margin-bottom:16px">New list — choose type</div>
+        <div class="type-picker">
+            <div class="type-option selected" id="type-checklist" onclick="selectType('checklist')">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                </svg>
+                <div class="type-option-label">Checklist</div>
+                <div class="type-option-desc">Tasks to check off</div>
+            </div>
+            <div class="type-option" id="type-note" onclick="selectType('note')">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+                </svg>
+                <div class="type-option-label">Note</div>
+                <div class="type-option-desc">Freeform text</div>
+            </div>
+        </div>
+        <input class="popup-input" id="newlist-name" type="text" placeholder="List name…"
+            onkeydown="if(event.key==='Enter') newListConfirm(); if(event.key==='Escape') popupClose('popup-newlist')">
+        <div class="popup-btns">
+            <button class="popup-btn popup-btn-cancel" onclick="popupClose('popup-newlist')">Cancel</button>
+            <button class="popup-btn popup-btn-ok" onclick="newListConfirm()">Create</button>
+        </div>
+    </div>
+</div>
+
+<!-- Popup: input -->
+<div class="popup-overlay" id="popup-prompt" onclick="popupOverlayClick(event, 'popup-prompt')">
+    <div class="popup-box">
+        <div class="popup-icon purple" id="prompt-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </div>
+        <div class="popup-title" id="prompt-title"></div>
+        <div class="popup-msg" id="prompt-msg"></div>
+        <input class="popup-input" id="prompt-input" type="text"
+            onkeydown="if(event.key==='Enter') popupPromptOk(); if(event.key==='Escape') popupClose('popup-prompt')">
+        <div class="popup-btns">
+            <button class="popup-btn popup-btn-cancel" onclick="popupClose('popup-prompt')">Cancel</button>
+            <button class="popup-btn popup-btn-ok" id="prompt-ok-btn" onclick="popupPromptOk()">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- Popup: confirm -->
+<div class="popup-overlay" id="popup-confirm" onclick="popupOverlayClick(event, 'popup-confirm')">
+    <div class="popup-box">
+        <div class="popup-icon red" id="confirm-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </div>
+        <div class="popup-title" id="confirm-title"></div>
+        <div class="popup-msg" id="confirm-msg"></div>
+        <div class="popup-btns">
+            <button class="popup-btn popup-btn-cancel" onclick="popupClose('popup-confirm')">Cancel</button>
+            <button class="popup-btn popup-btn-danger" id="confirm-ok-btn" onclick="popupConfirmOk()">Delete</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const csrfToken = '{{ csrf_token }}';
+
+    // === Custom Popup System ===
+    let _promptCallback = null;
+    let _confirmCallback = null;
+
+    function showPrompt({ title, msg = '', placeholder = '', defaultVal = '', okLabel = 'Save', callback }) {
+        document.getElementById('prompt-title').textContent = title;
+        document.getElementById('prompt-msg').textContent = msg;
+        document.getElementById('prompt-ok-btn').textContent = okLabel;
+        const input = document.getElementById('prompt-input');
+        input.placeholder = placeholder;
+        input.value = defaultVal;
+        _promptCallback = callback;
+        document.getElementById('popup-prompt').classList.add('open');
+        setTimeout(() => input.focus(), 50);
+    }
+
+    function showConfirm({ title, msg, okLabel = 'Delete', callback }) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-msg').textContent = msg;
+        document.getElementById('confirm-ok-btn').textContent = okLabel;
+        _confirmCallback = callback;
+        document.getElementById('popup-confirm').classList.add('open');
+    }
+
+    function popupPromptOk() {
+        const val = document.getElementById('prompt-input').value.trim();
+        if (!val) { document.getElementById('prompt-input').focus(); return; }
+        popupClose('popup-prompt');
+        if (_promptCallback) _promptCallback(val);
+    }
+
+    function popupConfirmOk() {
+        popupClose('popup-confirm');
+        if (_confirmCallback) _confirmCallback();
+    }
+
+    function popupClose(id) {
+        document.getElementById(id).classList.remove('open');
+    }
+
+    function popupOverlayClick(e, id) {
+        if (e.target === e.currentTarget) popupClose(id);
+    }
+
+    // === Actions ===
+    // === New list type picker ===
+    let _selectedType = 'checklist';
+
+    function selectType(type) {
+        _selectedType = type;
+        document.getElementById('type-checklist').classList.toggle('selected', type === 'checklist');
+        document.getElementById('type-note').classList.toggle('selected', type === 'note');
+    }
+
+    function addNewList() {
+        _selectedType = 'checklist';
+        selectType('checklist');
+        document.getElementById('newlist-name').value = '';
+        document.getElementById('popup-newlist').classList.add('open');
+        setTimeout(() => document.getElementById('newlist-name').focus(), 50);
+    }
+
+    function newListConfirm() {
+        const name = document.getElementById('newlist-name').value.trim();
+        if (!name) { document.getElementById('newlist-name').focus(); return; }
+        popupClose('popup-newlist');
+        const form = document.getElementById('action-form');
+        form.action = "{% url 'add_list' %}";
+        document.getElementById('form-input-name').value = name;
+        // dodaj ukryte pole list_type
+        let typeField = document.getElementById('form-input-list-type');
+        if (!typeField) {
+            typeField = document.createElement('input');
+            typeField.type = 'hidden';
+            typeField.name = 'list_type';
+            typeField.id = 'form-input-list-type';
+            form.appendChild(typeField);
+        }
+        typeField.value = _selectedType;
+        form.submit();
+    }
+
+    // === Note sections ===
+    let _noteTimer = null;
+    let _noteDirty = false;
+    let _currentNoteListId = null;
+
+    function escAttr(str) {
+        return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function escText(str) {
+        return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function getNoteSectionsData() {
+        return Array.from(document.querySelectorAll('#sections-container .note-section')).map(el => ({
+            title: el.querySelector('.section-title-input').value,
+            content: el.querySelector('.section-textarea').value,
+            collapsed: el.querySelector('.section-body').classList.contains('collapsed')
+        }));
+    }
+
+    function scheduleNoteSave(listId) {
+        _noteDirty = true;
+        _currentNoteListId = listId;
+        clearTimeout(_noteTimer);
+        _noteTimer = setTimeout(() => doSaveNote(listId), 800);
+    }
+
+    function doSaveNote(listId) {
+        _noteDirty = false;
+        const content = JSON.stringify(getNoteSectionsData());
+        return fetch(`/save_note/${listId}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content })
+        }).then(r => r.json()).then(data => {
+            if (data.status === 'ok') {
+                const indicator = document.getElementById('note-saved');
+                if (indicator) {
+                    indicator.classList.add('show');
+                    setTimeout(() => indicator.classList.remove('show'), 2000);
+                }
+            }
+        });
+    }
+
+    async function doNavigate(url) {
+        if (localStorage.getItem('focustodo_pin') === 'true' && window.pywebview) {
+            await window.pywebview.api.set_on_top(false);
+        }
+        window.location.href = url;
+    }
+
+    function saveBeforeNav(event, url) {
+        event.preventDefault();
+        const sectionsContainer = document.getElementById('sections-container');
+        if (sectionsContainer && _noteDirty) {
+            clearTimeout(_noteTimer);
+            doSaveNote(_currentNoteListId).then(() => doNavigate(url));
+        } else {
+            doNavigate(url);
+        }
+        return false;
+    }
+
+    function makeSectionEl(sec, listId) {
+        const div = document.createElement('div');
+        div.className = 'note-section';
+        div.innerHTML = `
+            <div class="section-header">
+                <div class="section-drag-handle">⠿</div>
+                <input class="section-title-input" type="text" value="${escAttr(sec.title)}"
+                       placeholder="Section title…" oninput="scheduleNoteSave(${listId})">
+                <button class="section-toggle" onclick="toggleSection(this)"
+                        title="${sec.collapsed ? 'Expand' : 'Collapse'}">${sec.collapsed ? '▸' : '▾'}</button>
+                <button class="section-delete" onclick="deleteSection(this)" title="Delete section">✕</button>
+            </div>
+            <div class="section-body${sec.collapsed ? ' collapsed' : ''}">
+                <textarea class="section-textarea" placeholder="Section content…"
+                          oninput="scheduleNoteSave(${listId})">${escText(sec.content)}</textarea>
+            </div>`;
+        return div;
+    }
+
+    function initNoteSections(listId, rawContent) {
+        _currentNoteListId = listId;
+        let sections;
+        try {
+            const parsed = JSON.parse(rawContent);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                sections = parsed;
+            } else { throw new Error(); }
+        } catch(e) {
+            sections = [{ title: 'Sekcja 1', content: rawContent && rawContent.trim() ? rawContent : '', collapsed: false }];
+        }
+        const container = document.getElementById('sections-container');
+        sections.forEach(sec => container.appendChild(makeSectionEl(sec, listId)));
+        Sortable.create(container, {
+            animation: 150,
+            handle: '.section-drag-handle',
+            onEnd: () => scheduleNoteSave(listId)
+        });
+    }
+
+    function addSection() {
+        const container = document.getElementById('sections-container');
+        const listId = parseInt(container.dataset.listId);
+        const div = makeSectionEl({ title: '', content: '', collapsed: false }, listId);
+        container.appendChild(div);
+        div.querySelector('.section-title-input').focus();
+        scheduleNoteSave(listId);
+    }
+
+    function toggleSection(btn) {
+        const body = btn.closest('.note-section').querySelector('.section-body');
+        const collapsed = body.classList.toggle('collapsed');
+        btn.title = collapsed ? 'Expand' : 'Collapse';
+        btn.textContent = collapsed ? '▸' : '▾';
+        scheduleNoteSave(_currentNoteListId);
+    }
+
+    function deleteSection(btn) {
+        const section = btn.closest('.note-section');
+        if (document.querySelectorAll('#sections-container .note-section').length <= 1) return;
+        showConfirm({
+            title: 'Delete section',
+            msg: 'Are you sure you want to delete this section?',
+            callback() { section.remove(); scheduleNoteSave(_currentNoteListId); }
+        });
+    }
+
+    function renameList(id, oldName) {
+        showPrompt({
+            title: 'Rename list', defaultVal: oldName, okLabel: 'Save',
+            callback(name) {
+                if (name === oldName) return;
+                const form = document.getElementById('action-form');
+                form.action = `/rename_list/${id}/`;
+                document.getElementById('form-input-name').value = name;
+                form.submit();
+            }
+        });
+    }
+
+    function deleteList(id) {
+        showConfirm({
+            title: 'Delete list',
+            msg: 'Are you sure you want to delete this list? This cannot be undone.',
+            callback() { window.location.href = `/delete_list/${id}/`; }
+        });
+    }
+
+    function editItem(id, oldText) {
+        showPrompt({
+            title: 'Edit task', defaultVal: oldText, okLabel: 'Save',
+            callback(text) {
+                if (text === oldText) return;
+                const form = document.getElementById('action-form');
+                form.action = `/edit_item/${id}/`;
+                document.getElementById('form-input-text').value = text;
+                form.submit();
+            }
+        });
+    }
+
+    function deleteItem(id) {
+        showConfirm({
+            title: 'Delete task',
+            msg: 'Are you sure you want to delete this task?',
+            callback() { window.location.href = `/delete_item/${id}/`; }
+        });
+    }
+
+    function toggleDone(itemId, el) {
+        fetch(`/toggle_item/${itemId}/`, {
+            method: 'POST', headers: { 'X-CSRFToken': csrfToken }
+        }).then(() => {
+            el.closest('li').classList.toggle('done');
+        });
+    }
+
+    // === Updates / Changelog ===
+    let currentItemId = null;
+
+    function openUpdates(itemId) {
+        currentItemId = itemId;
+        document.getElementById('updates-overlay').classList.add('open');
+        document.getElementById('updates-panel').classList.add('open');
+        document.getElementById('updates-list').innerHTML = '<div class="updates-empty">Loading…</div>';
+        document.getElementById('update-input').value = '';
+
+        fetch(`/item_updates/${itemId}/`)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('panel-item-title').textContent = data.item_text;
+                renderUpdates(data.updates);
+            });
+    }
+
+    function closeUpdates() {
+        currentItemId = null;
+        document.getElementById('updates-overlay').classList.remove('open');
+        document.getElementById('updates-panel').classList.remove('open');
+    }
+
+    function renderUpdates(updates) {
+        const list = document.getElementById('updates-list');
+        if (!updates.length) {
+            list.innerHTML = '<div class="updates-empty">No entries yet. Add your first note below.</div>';
+            return;
+        }
+        list.innerHTML = updates.map(u => `
+            <div class="update-entry" id="update-${u.id}">
+                <button class="update-del" onclick="removeUpdate(${u.id})" title="Delete">✕</button>
+                <div class="update-text">${escHtml(u.text)}</div>
+                <div class="update-time">${u.created_at}</div>
+            </div>
+        `).join('');
+        list.scrollTop = list.scrollHeight;
+    }
+
+    function submitUpdate() {
+        const input = document.getElementById('update-input');
+        const text = input.value.trim();
+        if (!text || !currentItemId) return;
+
+        fetch(`/add_item_update/${currentItemId}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+        }).then(r => r.json()).then(data => {
+            if (data.status === 'ok') {
+                input.value = '';
+                input.style.height = '';
+                const list = document.getElementById('updates-list');
+                const empty = list.querySelector('.updates-empty');
+                if (empty) empty.remove();
+                const entry = document.createElement('div');
+                entry.className = 'update-entry';
+                entry.id = `update-${data.id}`;
+                entry.innerHTML = `
+                    <button class="update-del" onclick="removeUpdate(${data.id})" title="Delete">✕</button>
+                    <div class="update-text">${escHtml(data.text)}</div>
+                    <div class="update-time">${data.created_at}</div>
+                `;
+                list.appendChild(entry);
+                list.scrollTop = list.scrollHeight;
+                // update badge on list item
+                refreshBadge(currentItemId);
+            }
+        });
+    }
+
+    function removeUpdate(updateId) {
+        fetch(`/delete_item_update/${updateId}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken }
+        }).then(r => r.json()).then(data => {
+            if (data.status === 'ok') {
+                document.getElementById(`update-${updateId}`).remove();
+                const list = document.getElementById('updates-list');
+                if (!list.children.length) {
+                    list.innerHTML = '<div class="updates-empty">No entries yet. Add your first note below.</div>';
+                }
+                refreshBadge(currentItemId);
+            }
+        });
+    }
+
+    function refreshBadge(itemId) {
+        fetch(`/item_updates/${itemId}/`)
+            .then(r => r.json())
+            .then(data => {
+                const li = document.querySelector(`li[data-id="${itemId}"]`);
+                if (!li) return;
+                const btn = li.querySelector('.btn-updates');
+                const existing = btn.querySelector('.update-badge');
+                if (existing) existing.remove();
+                if (data.updates.length) {
+                    const badge = document.createElement('span');
+                    badge.className = 'update-badge';
+                    badge.textContent = data.updates.length;
+                    btn.appendChild(badge);
+                }
+            });
+    }
+
+    function handleUpdateKey(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            submitUpdate();
+        }
+        // auto-grow textarea
+        const ta = e.target;
+        ta.style.height = '';
+        ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+    }
+
+    function escHtml(str) {
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+    }
+
+    // Save note on window close / unload
+    window.addEventListener('beforeunload', () => {
+        if (!document.getElementById('sections-container') || !_noteDirty) return;
+        clearTimeout(_noteTimer);
+        _noteDirty = false;
+        const fd = new FormData();
+        fd.append('csrfmiddlewaretoken', csrfToken);
+        fd.append('content', JSON.stringify(getNoteSectionsData()));
+        navigator.sendBeacon(`/save_note/${_currentNoteListId}/`, fd);
+    });
+
+    // Inicjalizacja sekcji notatki
+    const _sectionsContainer = document.getElementById('sections-container');
+    if (_sectionsContainer) {
+        const _noteRawEl = document.getElementById('note-raw');
+        const _noteListId = parseInt(_sectionsContainer.dataset.listId);
+        initNoteSections(_noteListId, JSON.parse(_noteRawEl.textContent));
+    }
+
+    // === Sortowanie & Cross-list Drag & Drop ===
+    const el = document.getElementById('todo-list');
+    const activeListId = {{ active_list_id|default:"null" }};
+    let _draggedItemId = null;
+
+    function getDropTabs() {
+        return Array.from(document.querySelectorAll('.tab[data-list-id]')).filter(tab =>
+            tab.dataset.listType === 'checklist' &&
+            parseInt(tab.dataset.listId) !== activeListId
+        );
+    }
+
+    function showTabDropZones(show) {
+        document.body.classList.toggle('dragging-active', show);
+        getDropTabs().forEach(tab => {
+            tab.classList.toggle('drop-target', show);
+            if (!show) tab.classList.remove('drop-hover');
+        });
+    }
+
+    if (el) {
+        Sortable.create(el, {
+            animation: 150,
+            onStart: function(evt) {
+                _draggedItemId = evt.item.dataset.id;
+                showTabDropZones(true);
+            },
+            onEnd: function(evt) {
+                showTabDropZones(false);
+                _draggedItemId = null;
+                const itemIds = Array.from(el.children).map(li => li.dataset.id);
+                fetch(`/reorder_items/`, {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ item_ids: itemIds })
+                });
+            }
+        });
+    }
+
+    // Tabs as drop zones for cross-list drag
+    document.querySelectorAll('.tab[data-list-id]').forEach(tab => {
+        tab.addEventListener('dragenter', e => {
+            if (!_draggedItemId) return;
+            if (tab.dataset.listType !== 'checklist') return;
+            if (parseInt(tab.dataset.listId) === activeListId) return;
+            e.preventDefault();
+            tab.classList.add('drop-hover');
+        });
+        tab.addEventListener('dragover', e => {
+            if (!_draggedItemId) return;
+            if (tab.dataset.listType !== 'checklist') return;
+            if (parseInt(tab.dataset.listId) === activeListId) return;
+            e.preventDefault();
+        });
+        tab.addEventListener('dragleave', () => {
+            tab.classList.remove('drop-hover');
+        });
+        tab.addEventListener('drop', e => {
+            e.preventDefault();
+            if (!_draggedItemId) return;
+            const targetListId = parseInt(tab.dataset.listId);
+            if (tab.dataset.listType !== 'checklist' || targetListId === activeListId) return;
+
+            const itemEl = document.querySelector(`li[data-id="${_draggedItemId}"]`);
+            showTabDropZones(false);
+
+            fetch(`/move_item/${_draggedItemId}/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ list_id: targetListId })
+            }).then(r => r.json()).then(data => {
+                if (data.status === 'ok' && itemEl) {
+                    // Removal animation
+                    itemEl.style.transition = 'opacity 0.25s, transform 0.25s';
+                    itemEl.style.opacity = '0';
+                    itemEl.style.transform = 'translateX(30px)';
+                    setTimeout(() => itemEl.remove(), 250);
+                    // Briefly highlight the target tab
+                    tab.style.transition = 'background 0.3s';
+                    tab.classList.add('active');
+                    setTimeout(() => tab.classList.remove('active'), 800);
+                }
+            });
+            _draggedItemId = null;
+        });
+    });
+
+    // === Przypinanie okna na wierzchu (tylko w pywebview) ===
+    function updatePinBtn(isOnTop) {
+        const btn = document.getElementById('pin-btn');
+        btn.classList.toggle('pinned', isOnTop);
+        btn.title = isOnTop ? 'Unpin window' : 'Pin window on top';
+        document.getElementById('pin-icon-open').style.display = isOnTop ? 'none' : '';
+        document.getElementById('pin-icon-locked').style.display = isOnTop ? '' : 'none';
+    }
+
+    function togglePin() {
+        if (!window.pywebview) return;
+        window.pywebview.api.toggle_on_top().then(isOnTop => {
+            localStorage.setItem('focustodo_pin', isOnTop);
+            updatePinBtn(isOnTop);
+        });
+    }
+
+    // Restore pin icon immediately from localStorage (don't wait for pywebview)
+    const _isPinned = localStorage.getItem('focustodo_pin') === 'true';
+    if (_isPinned) updatePinBtn(true);
+
+    function initPinBtn() {
+        document.getElementById('pin-btn').style.display = 'flex';
+        if (_isPinned) {
+            window.pywebview.api.set_on_top(true);
+        }
+    }
+
+    if (window.pywebview) {
+        initPinBtn();
+    } else {
+        window.addEventListener('pywebviewready', initPinBtn);
+    }
+</script>
+</body>
+</html>

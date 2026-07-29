@@ -1,0 +1,39 @@
+# Database
+db.sqlite3
+
+# Virtual environment
+venv/
+env/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyc
+
+# Django
+*.log
+local_settings.py
+
+# Secrets / environment
+.env
+.env.local
+
+# OS
+Thumbs.db
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Windows shortcuts
+*.lnk
+
+# GitHub staging folder (local only)
+togithub/
+
+# Distribution
+dist/
+build/
+*.egg-info/
