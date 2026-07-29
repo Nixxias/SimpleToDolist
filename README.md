@@ -25,6 +25,25 @@ A personal productivity desktop app built with Django and pywebview. Runs as a n
 
 ---
 
+## Screenshots
+
+![Checklist view](AppPhoto1.png)
+*Checklist with tasks and changelog indicator*
+
+![Task changelog](AppPhoto2.png)
+*Per-task notes and changelog panel*
+
+![Responsive layout](AppPhoto3.png)
+*Wider window layout*
+
+![Note list with sections](AppPhoto4.png)
+*Note list with collapsible sections*
+
+![New list dialog](AppPhoto5.png)
+*Creating a new list — choose Checklist or Note type*
+
+---
+
 ## Requirements
 
 - Python 3.8 or higher
