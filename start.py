@@ -4,12 +4,43 @@ import ctypes
 import time
 import threading
 import subprocess
+import sqlite3
+import shutil
+import glob
+from datetime import datetime
 import webview
 
-# 1. Unikalny identyfikator (żeby Windows nie myślał, że to zwykły Python)
 if sys.platform == 'win32':
     myappid = 'mojprojekt.focustodo.wersja1'
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
+
+def backup_database(base_dir):
+    db_path = os.path.join(base_dir, 'db.sqlite3')
+
+    if not os.path.exists(db_path):
+        return
+
+    # Skip backup if database has no user data
+    try:
+        conn = sqlite3.connect(db_path)
+        count = conn.execute("SELECT COUNT(*) FROM todo_todolist").fetchone()[0]
+        conn.close()
+        if count == 0:
+            return
+    except Exception:
+        return  # Table doesn't exist yet (fresh install)
+
+    backup_dir = os.path.join(base_dir, 'backups')
+    os.makedirs(backup_dir, exist_ok=True)
+
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    backup_path = os.path.join(backup_dir, f'db_{timestamp}.sqlite3')
+    shutil.copy2(db_path, backup_path)
+
+    # Keep only the 3 most recent backups
+    backups = sorted(glob.glob(os.path.join(backup_dir, 'db_*.sqlite3')))
+    for old in backups[:-3]:
+        os.remove(old)
 
 def force_taskbar_icon():
     time.sleep(1.5)
@@ -45,6 +76,8 @@ class Api:
 def start_app():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     icon_path = os.path.join(base_dir, 'icon', 'logo.ico')
+
+    backup_database(base_dir)
 
     python_exe = sys.executable.replace('pythonw.exe', 'python.exe')
     server_process = subprocess.Popen(
