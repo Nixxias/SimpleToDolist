@@ -16,4 +16,5 @@ urlpatterns = [
     path('delete_item_update/<int:update_id>/', views.delete_item_update, name='delete_item_update'),
     path('move_item/<int:item_id>/', views.move_item, name='move_item'),
     path('save_note/<int:list_id>/', views.save_note, name='save_note'),
+    path('reorder_lists/', views.reorder_lists, name='reorder_lists'),
 ]

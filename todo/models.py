@@ -8,6 +8,10 @@ class TodoList(models.Model):
     name = models.CharField(max_length=100, verbose_name="List name")
     list_type = models.CharField(max_length=10, choices=TYPE_CHOICES, default=TYPE_CHECKLIST)
     note_content = models.TextField(blank=True, default='')
+    order = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
 
     def __str__(self):
         return self.name

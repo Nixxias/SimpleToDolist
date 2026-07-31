@@ -128,6 +128,15 @@ def move_item(request, item_id):
             return JsonResponse({'status': 'ok'})
     return JsonResponse({'status': 'error'})
 
+def reorder_lists(request):
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        list_ids = data.get('list_ids', [])
+        for index, list_id in enumerate(list_ids):
+            TodoList.objects.filter(id=list_id).update(order=index)
+        return JsonResponse({'status': 'ok'})
+    return JsonResponse({'status': 'error'})
+
 def save_note(request, list_id):
     if request.method == 'POST':
         lst = get_object_or_404(TodoList, id=list_id)

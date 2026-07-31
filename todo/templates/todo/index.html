@@ -42,13 +42,22 @@
         .pin-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
         .pin-btn:hover { background: #e2e8f0; color: var(--text); }
         .pin-btn.pinned { color: var(--primary); background: rgba(79,70,229,0.12); }
-        .tabs-wrapper { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 20px; }
-        
+        .tabs-wrapper { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 20px; user-select: none; }
+        .tab.sortable-ghost { opacity: 0.4; }
+        .tab.sortable-chosen { box-shadow: 0 4px 16px rgba(79,70,229,0.25); }
+
         .tab {
             padding: 8px 16px; background: #e2e8f0; border-radius: 20px;
             text-decoration: none; color: var(--text-light); font-size: 14px; font-weight: 500;
-            white-space: nowrap; transition: 0.2s;
+            white-space: nowrap; transition: 0.2s; display: inline-flex; align-items: center; gap: 5px;
         }
+        .tab-drag-handle {
+            cursor: grab; font-size: 13px; line-height: 1; flex-shrink: 0;
+            max-width: 0; overflow: hidden; opacity: 0;
+            transition: max-width 0.15s, opacity 0.15s, margin 0.15s;
+        }
+        .tab-drag-handle:active { cursor: grabbing; }
+        .tab:hover .tab-drag-handle { max-width: 16px; opacity: 0.6; margin-right: 2px; }
         .tab.active { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3); }
         .add-tab-btn { background: none; border: 1px dashed var(--text-light); color: var(--text-light); cursor: pointer; }
 
@@ -83,15 +92,24 @@
 
         /* Todo Items */
         ul { list-style: none; padding: 0; margin: 0; }
-        li { 
-            display: flex; align-items: center; padding: 12px; background: #fff; 
+        li {
+            display: flex; align-items: center; padding: 12px; background: #fff;
             border: 1px solid #f1f5f9; border-radius: 12px; margin-bottom: 8px;
-            transition: transform 0.2s, box-shadow 0.2s; cursor: grab;
+            transition: transform 0.2s, box-shadow 0.2s;
         }
+
+        .drag-handle {
+            cursor: grab; color: var(--text-light); font-size: 16px;
+            line-height: 1; user-select: none; flex-shrink: 0;
+            max-width: 0; overflow: hidden; opacity: 0;
+            transition: max-width 0.15s, opacity 0.15s, margin 0.15s;
+        }
+        .drag-handle:active { cursor: grabbing; }
+        li:hover .drag-handle { max-width: 20px; opacity: 1; margin-right: 8px; }
         li:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
         
         .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--primary); margin-right: 15px; flex-shrink: 0; }
-        .item-text { flex: 1; font-size: 15px; cursor: pointer; word-break: break-word; overflow-wrap: break-word; min-width: 0; }
+        .item-text { flex: 1; font-size: 15px; cursor: text; user-select: text; word-break: break-word; overflow-wrap: break-word; min-width: 0; }
         .done .item-text { text-decoration: line-through; color: var(--text-light); }
         .done .dot { background: var(--primary); }
 
@@ -150,7 +168,7 @@
             position: relative;
         }
         .update-entry:hover .update-del { opacity: 1; }
-        .update-text { font-size: 14px; color: var(--text); line-height: 1.5; }
+        .update-text { font-size: 14px; color: var(--text); line-height: 1.5; user-select: text; cursor: text; }
         .update-time { font-size: 11px; color: var(--text-light); margin-top: 4px; }
         .update-del {
             position: absolute; top: 8px; right: 8px;
@@ -365,6 +383,7 @@
                data-list-id="{{ lst.id }}"
                data-list-type="{{ lst.list_type }}"
                onclick="return saveBeforeNav(event, '/?list_id={{ lst.id }}')">
+                <span class="tab-drag-handle">⠿</span>
                 {% if lst.list_type == 'note' %}
                     <svg class="tab-badge" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                 {% endif %}
@@ -402,8 +421,9 @@
                 <ul id="todo-list">
                     {% for item in lst.items.all %}
                     <li data-id="{{ item.id }}" class="{% if item.is_done %}done{% endif %}">
+                        <div class="drag-handle">⠿</div>
                         <div class="dot" onclick="toggleDone('{{ item.id }}', this)"></div>
-                        <span class="item-text" onclick="toggleDone('{{ item.id }}', this)">{{ item.text }}</span>
+                        <span class="item-text">{{ item.text }}</span>
                         <div class="item-actions">
                             <button onclick="editItem('{{ item.id }}', '{{ item.text }}')" title="Edit">
                                 <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -940,6 +960,7 @@
     if (el) {
         Sortable.create(el, {
             animation: 150,
+            handle: '.drag-handle',
             onStart: function(evt) {
                 _draggedItemId = evt.item.dataset.id;
                 showTabDropZones(true);
@@ -952,6 +973,27 @@
                     method: 'POST',
                     headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
                     body: JSON.stringify({ item_ids: itemIds })
+                });
+            }
+        });
+    }
+
+    // === Sortowanie zakładek (list) ===
+    const tabsWrapper = document.querySelector('.tabs-wrapper');
+    if (tabsWrapper) {
+        Sortable.create(tabsWrapper, {
+            animation: 150,
+            handle: '.tab-drag-handle',
+            filter: '.add-tab-btn',
+            preventOnFilter: false,
+            forceFallback: true,
+            onEnd: function() {
+                const listIds = Array.from(tabsWrapper.querySelectorAll('.tab[data-list-id]'))
+                    .map(tab => tab.dataset.listId);
+                fetch('/reorder_lists/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ list_ids: listIds })
                 });
             }
         });
