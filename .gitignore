@@ -38,3 +38,7 @@ togithub/
 dist/
 build/
 *.egg-info/
+# Track installer scripts but not build artifacts
+!build/FocusToDo.spec
+!build/installer.iss
+!build/build.bat

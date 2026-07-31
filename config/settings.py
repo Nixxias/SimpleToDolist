@@ -10,10 +10,16 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import sys
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# When running as PyInstaller bundle, data files are in sys._MEIPASS
+_IS_FROZEN = getattr(sys, 'frozen', False)
+_DATA_DIR = Path(getattr(sys, '_MEIPASS', BASE_DIR))
 
 
 # Quick-start development settings - unsuitable for production
@@ -25,7 +31,7 @@ SECRET_KEY = 'django-insecure-i*43s5fd_^67j-7xoec3vq=t#ls5_ive9pojfov%^w2zmpb&gb
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
 
 
 # Application definition
@@ -52,18 +58,22 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'config.urls'
 
+_template_options = {
+    'context_processors': [
+        'django.template.context_processors.request',
+        'django.contrib.auth.context_processors.auth',
+        'django.contrib.messages.context_processors.messages',
+    ],
+}
+if _IS_FROZEN:
+    _template_options['loaders'] = ['django.template.loaders.filesystem.Loader']
+
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
-            ],
-        },
+        'DIRS': [_DATA_DIR / 'todo' / 'templates'] if _IS_FROZEN else [],
+        'APP_DIRS': not _IS_FROZEN,
+        'OPTIONS': _template_options,
     },
 ]
 
@@ -73,10 +83,11 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
+_db_override = os.environ.get('FOCUSTODO_DB_PATH')
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': Path(_db_override) if _db_override else BASE_DIR / 'db.sqlite3',
     }
 }
 

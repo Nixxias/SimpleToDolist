@@ -326,6 +326,30 @@
         }
         .popup-btn-danger:hover { background: #dc2626; }
 
+        /* Update bar */
+        .update-bar {
+            display: none; position: fixed; bottom: 0; left: 0; right: 0;
+            background: linear-gradient(90deg, #4f46e5, #7c3aed);
+            color: white; padding: 7px 20px;
+            align-items: center; justify-content: space-between;
+            font-size: 13px; z-index: 300; gap: 12px;
+        }
+        .update-bar.show { display: flex; }
+        .update-bar-text { flex: 1; }
+        .update-bar-btn {
+            background: white; color: var(--primary); border: none;
+            padding: 5px 16px; border-radius: 8px; font-weight: 700;
+            cursor: pointer; font-size: 12px; white-space: nowrap; flex-shrink: 0;
+            transition: 0.15s;
+        }
+        .update-bar-btn:hover:not(:disabled) { background: #e0e7ff; }
+        .update-bar-btn:disabled { opacity: 0.6; cursor: default; }
+        .update-bar-dismiss {
+            background: none; border: none; color: rgba(255,255,255,0.6);
+            cursor: pointer; font-size: 16px; padding: 0 4px; flex-shrink: 0; line-height: 1;
+        }
+        .update-bar-dismiss:hover { color: white; }
+
         /* === Responsive === */
         @media (max-width: 600px) {
             body { padding: 12px; }
@@ -530,6 +554,12 @@
             <button class="popup-btn popup-btn-danger" id="confirm-ok-btn" onclick="popupConfirmOk()">Delete</button>
         </div>
     </div>
+</div>
+
+<div class="update-bar" id="update-bar">
+    <span class="update-bar-text" id="update-bar-text"></span>
+    <button class="update-bar-btn" id="update-bar-btn" onclick="startUpdate()">Aktualizuj</button>
+    <button class="update-bar-dismiss" onclick="document.getElementById('update-bar').classList.remove('show')" title="Zamknij">✕</button>
 </div>
 
 <script>
@@ -1079,6 +1109,40 @@
         initPinBtn();
     } else {
         window.addEventListener('pywebviewready', initPinBtn);
+    }
+
+    // === Update bar ===
+    let _updateDownloadUrl = null;
+
+    function setUpdateProgress(pct) {
+        document.getElementById('update-bar-text').textContent = `Pobieranie aktualizacji... ${pct}%`;
+    }
+
+    function startUpdate() {
+        if (!_updateDownloadUrl || !window.pywebview) return;
+        const btn = document.getElementById('update-bar-btn');
+        btn.textContent = 'Pobieranie...';
+        btn.disabled = true;
+        document.getElementById('update-bar-text').textContent = 'Przygotowywanie aktualizacji...';
+        window.pywebview.api.do_update(_updateDownloadUrl);
+    }
+
+    function _initUpdateCheck() {
+        setTimeout(() => {
+            window.pywebview.api.check_update().then(info => {
+                if (!info || !info.available) return;
+                _updateDownloadUrl = info.download_url;
+                document.getElementById('update-bar-text').textContent =
+                    `Dostępna nowa wersja ${info.version} — zaktualizuj aplikację`;
+                document.getElementById('update-bar').classList.add('show');
+            }).catch(() => {});
+        }, 5000);
+    }
+
+    if (window.pywebview) {
+        _initUpdateCheck();
+    } else {
+        window.addEventListener('pywebviewready', _initUpdateCheck);
     }
 </script>
 </body>
